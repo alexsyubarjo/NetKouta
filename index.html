@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NetKuota</title>
+<meta name="description" content="Kelola kuota internet seluler & WiFi, uji kecepatan, dan rencanakan bandwidth.">
+<meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NetKuota">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: alat ukur yang tenang dan presisi — angka dulu, kata secukupnya.
+   IDEA: panel meteran listrik/jarum ukur; setiap paket adalah satu skala.
+   PICTURE: skala horizontal besar dengan jarum oranye untuk kuota aktif; gauge kecepatan.
+   COLOUR and TYPE: aluminium #e9eaec, hitam, jarum oranye #ff4f00; malam #141517. Geist.
+   LAYOUT: satu kolom ala aplikasi iOS, tab bawah, lembar (sheet) dari bawah untuk input. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#111214,#eceef1);
+--mute:light-dark(#5d6168,#9a9fa7);--line:light-dark(#cfd1d5,#2e3135);--acc:#ff4f00;--acc2:light-dark(#111214,#eceef1);
+--ok:light-dark(#1f7a4d,#4cc38a);--warn:light-dark(#b3261e,#ff6b5e);--track:light-dark(#d9dbde,#2a2d31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+header{padding:calc(env(safe-area-inset-top) + 14px) max(env(safe-area-inset-right),18px) 6px max(env(safe-area-inset-left),18px);display:flex;align-items:end;justify-content:space-between;gap:12px}
+h1{font-size:32px;line-height:1.05;margin:0;font-weight:600;letter-spacing:-.02em}
+h2{font-size:20px;margin:26px 0 10px;font-weight:600}
+main{padding:0 max(env(safe-area-inset-right),18px) calc(env(safe-area-inset-bottom) + 150px) max(env(safe-area-inset-left),18px);max-width:760px;margin:0 auto}
+header{max-width:760px;margin:0 auto}
+.sub{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.big{font-size:clamp(40px,12vw,64px);line-height:1;font-weight:600;letter-spacing:-.03em}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:22px;font-weight:600}.stat span{font-size:13px;color:var(--mute)}
+.scale{position:relative;height:58px;margin:14px 0 4px}
+.scale .tr{position:absolute;left:0;right:0;top:22px;height:14px;border-radius:7px;background:var(--track);overflow:hidden}
+.scale .fl{position:absolute;left:0;top:0;bottom:0;background:var(--acc2);border-radius:7px;transition:width .6s}
+.scale .ticks{position:absolute;left:0;right:0;top:40px;display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.scale .nd{position:absolute;top:10px;width:3px;height:38px;background:var(--acc);border-radius:2px;transform:translateX(-1px);transition:left .6s}
+.scale .ex{position:absolute;top:16px;width:2px;height:26px;background:var(--mute);opacity:.6}
+.pill{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.pill.cell{border-color:var(--acc);color:var(--acc)}
+.warn{color:var(--warn)}.ok{color:var(--ok)}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.ghost{background:transparent}
+button.sm{min-height:36px;font-size:14px;padding:0 12px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.seg{display:flex;background:var(--track);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0002}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px max(env(safe-area-inset-right),6px) calc(env(safe-area-inset-bottom) + 6px) max(env(safe-area-inset-left),6px)}
+nav.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute);text-decoration:none;min-height:44px;justify-content:center}
+nav.tabs a svg{width:24px;height:24px}
+nav.tabs a[aria-current=page]{color:var(--acc)}
+.fab{position:fixed;right:max(env(safe-area-inset-right),18px);bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:21;border-radius:99px;height:54px;padding:0 22px;box-shadow:0 6px 18px #0003}
+.sheet-bg{position:fixed;inset:0;background:#0007;z-index:40;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--card);border-radius:22px 22px 0 0;padding:18px max(env(safe-area-inset-right),18px) calc(env(safe-area-inset-bottom) + 18px) max(env(safe-area-inset-left),18px);max-height:90vh;overflow:auto;transform:translateY(105%);transition:transform .28s;max-width:760px;margin:0 auto}
+.open .sheet-bg{display:block}.open .sheet{transform:none}
+.bars{display:flex;align-items:flex-end;gap:4px;height:150px;margin-top:10px}
+.bars div{flex:1;display:flex;flex-direction:column-reverse;height:100%;gap:1px}
+.bars i{display:block;border-radius:3px 3px 0 0;min-height:0}
+.bars .c{background:var(--acc)}.bars .w{background:var(--acc2)}
+.blab{display:flex;gap:4px;font-size:11px;color:var(--mute);margin-top:4px}.blab span{flex:1;text-align:center}
+.lg{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-right:12px}.lg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}th{font-size:13px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:right}
+.gauge{max-width:340px;margin:0 auto}
+.gauge svg{width:100%;height:100%}
+.gauge svg{aspect-ratio:224/118;display:block}.gauge .rd{text-align:center;margin-top:4px}
+.empty{text-align:center;color:var(--mute);padding:28px 10px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-150%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:60;transition:transform .3s;font-size:15px;max-width:90vw}
+.toast.on{transform:translate(-50%,0)}
+.alloc{height:10px;border-radius:5px;background:var(--track);overflow:hidden;display:flex}
+.alloc i{display:block;height:100%}
+.hint{font-size:14px;color:var(--mute)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div><div class="sub" id="hdate"></div><h1 id="ttl">Ringkasan</h1></div><div id="netpill" class="pill"></div></header>
+<main>
+<section id="v-ringkasan"></section>
+<section id="v-paket" hidden></section>
+<section id="v-kecepatan" hidden></section>
+<section id="v-bandwidth" hidden></section>
+<section id="v-setelan" hidden></section>
+</main>
+<button class="pri fab" id="fab">+ Catat</button>
+<nav class="tabs" id="tabs"></nav>
+<div id="sh"><div class="sheet-bg" id="shbg"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const parseD=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diffD=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
+const fmtD=s=>parseD(s).toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+const gb=mb=>mb>=1024?(mb/1024).toFixed(mb>=10240?1:2).replace('.',',')+' GB':Math.round(mb)+' MB';
+const rp=n=>'Rp'+Math.round(n||0).toLocaleString('id-ID');
+const uid=()=>Math.random().toString(36).slice(2,9);
+const KEY='netkuota.v1';
+
+const sample=()=>{const t=today();return{
+ packages:[
+  {id:'p1',name:'Paket Bulanan 50 GB',type:'cell',provider:'Operator seluler',quotaGB:50,start:addD(t,-12),days:30,price:100000,speed:0},
+  {id:'p2',name:'WiFi Rumah 50 Mbps',type:'wifi',provider:'ISP rumah',quotaGB:0,start:addD(t,-20),days:30,price:330000,speed:50,fupGB:1000}],
+ logs:Array.from({length:12},(_,i)=>({id:uid(),pkgId:'p1',date:addD(t,-11+i),mb:[1400,2100,900,1800,2600,1200,3100,1500,2200,1700,2400,800][i]}))
+  .concat(Array.from({length:14},(_,i)=>({id:uid(),pkgId:'p2',date:addD(t,-13+i),mb:[9800,12400,8700,15100,11200,22000,19500,10300,9900,13800,12100,17600,24800,7200][i]}))),
+ tests:[],devices:[
+  {id:'d1',name:'TV ruang tamu (streaming 4K)',mbps:25,prio:'tinggi'},
+  {id:'d2',name:'Laptop kerja (video call)',mbps:10,prio:'tinggi'},
+  {id:'d3',name:'iPhone',mbps:8,prio:'sedang'},
+  {id:'d4',name:'Konsol game (unduhan)',mbps:15,prio:'rendah'}],
+ settings:{warn:80,sample:true}}};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.packages)S=sample();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+
+/* ---------- kalkulasi paket ---------- */
+const calc=p=>{
+ const end=addD(p.start,p.days),t=today();
+ const used=S.logs.filter(l=>l.pkgId===p.id&&l.date>=p.start&&l.date<end).reduce((a,l)=>a+l.mb,0);
+ const cap=(p.quotaGB||p.fupGB||0)*1024;
+ const elapsed=Math.min(p.days,Math.max(1,diffD(p.start,t)+1));
+ const left=Math.max(0,diffD(t,end));
+ const avg=used/elapsed;
+ const rem=cap?Math.max(0,cap-used):0;
+ const daily=cap&&left?rem/left:0;
+ const runOut=cap&&avg>0?rem/avg:Infinity;
+ const pct=cap?used/cap*100:0;
+ const expPct=elapsed/p.days*100;
+ return{end,used,cap,elapsed,left,avg,rem,daily,runOut,pct,expPct,active:t>=p.start&&t<end,unl:!p.quotaGB}};
+
+/* ---------- tab ---------- */
+const ico={
+ ringkasan:'<path d="M4 17a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 17l4-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ paket:'<rect x="4" y="5" width="16" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16" stroke="currentColor" stroke-width="2"/>',
+ kecepatan:'<path d="M13 3 5 14h6l-1 7 8-11h-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ bandwidth:'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ setelan:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'};
+const TABS=[['ringkasan','Ringkasan'],['paket','Paket'],['kecepatan','Kecepatan'],['bandwidth','Bandwidth'],['setelan','Setelan']];
+$('#tabs').innerHTML=TABS.map(([k,n])=>`<a href="#${k}" data-k="${k}"><svg viewBox="0 0 24 24">${ico[k]}</svg>${n}</a>`).join('');
+const route=()=>{
+ let k=location.hash.slice(1);if(!TABS.some(t=>t[0]===k))k='ringkasan';
+ TABS.forEach(([t,n])=>{$('#v-'+t).hidden=t!==k;const a=$(`#tabs a[data-k="${t}"]`);a.toggleAttribute('aria-current',t===k);if(t===k){a.setAttribute('aria-current','page');$('#ttl').textContent=n}});
+ $('#fab').hidden=!['ringkasan','paket'].includes(k);render(k);scrollTo(0,0)};
+addEventListener('hashchange',route);
+
+const render=k=>{({ringkasan:rSum,paket:rPkg,kecepatan:rSpeed,bandwidth:rBw,setelan:rSet})[k]()};
+const rerender=()=>{const k=location.hash.slice(1)||'ringkasan';render(TABS.some(t=>t[0]===k)?k:'ringkasan')};
+
+/* ---------- ringkasan ---------- */
+const scale=(c)=>{const w=Math.min(100,c.pct);const marks=[0,25,50,75,100];
+ return`<div class="scale"><div class="tr"><div class="fl" style="width:${w}%"></div></div>
+ <div class="ex" style="left:${Math.min(100,c.expPct)}%" title="Pemakaian ideal hari ini"></div>
+ <div class="nd" style="left:${w}%"></div>
+ <div class="ticks">${marks.map(m=>`<span class="num">${m}%</span>`).join('')}</div></div>`};
+
+const pkgCard=(p,detail)=>{const c=calc(p);const cellPill=p.type==='cell'?'<span class="pill cell">Seluler</span>':'<span class="pill">WiFi</span>';
+ const status=c.unl&&!c.cap?'<span class="ok">Tanpa batas kuota</span>':
+  c.pct>=100?'<span class="warn">Kuota habis</span>':
+  c.runOut<c.left?`<span class="warn">Diperkirakan habis dalam ${Math.max(0,Math.floor(c.runOut))} hari, padahal masa aktif masih ${c.left} hari. Hemat ke ${gb(c.daily)}/hari.</span>`:
+  `<span class="ok">Aman sampai akhir masa aktif</span>`;
+ return`<div class="card"><div class="row">${cellPill}<b class="sp">${esc(p.name)}</b>${detail?`<button class="sm ghost" data-edit="${esc(p.id)}">Ubah</button>`:''}</div>
+ <div class="row" style="margin-top:10px;align-items:baseline">
+  <div class="big num">${c.cap?gb(c.rem):gb(c.used)}</div>
+  <div class="sub">${c.cap?(p.quotaGB?'tersisa dari '+p.quotaGB+' GB':'tersisa dari FUP '+p.fupGB+' GB'):'terpakai periode ini'}</div></div>
+ ${c.cap?scale(c):''}
+ <div style="font-size:14px;margin:6px 0 10px">${status}</div>
+ <div class="grid2">
+  <div class="stat"><b class="num">${gb(c.used)}</b><span>Terpakai</span></div>
+  <div class="stat"><b class="num">${c.left} hari</b><span>Berlaku s.d. ${fmtD(addD(c.end,-1))}</span></div>
+  <div class="stat"><b class="num">${gb(c.avg)}</b><span>Rata-rata per hari</span></div>
+  <div class="stat"><b class="num">${c.cap?gb(c.daily):(p.speed?p.speed+' Mbps':'—')}</b><span>${c.cap?'Jatah aman per hari':'Kecepatan paket'}</span></div>
+ </div>
+ ${detail?`<p class="hint" style="margin:10px 0 0">${esc(p.provider||'')}${p.price?' · '+rp(p.price)+' · '+(c.cap?rp(p.price/((p.quotaGB||p.fupGB))) +'/GB':''):''} · mulai ${fmtD(p.start)}</p>`:''}
+ </div>`};
+
+const chart=()=>{const days=14,t=today();const ds=Array.from({length:days},(_,i)=>addD(t,i-days+1));
+ const type=id=>(S.packages.find(p=>p.id===id)||{}).type;
+ const v=ds.map(d=>{let c=0,w=0;S.logs.forEach(l=>{if(l.date===d){type(l.pkgId)==='cell'?c+=l.mb:w+=l.mb}});return{d,c,w}});
+ const mx=Math.max(1,...v.map(x=>x.c+x.w));
+ const tc=v.reduce((a,x)=>a+x.c,0),tw=v.reduce((a,x)=>a+x.w,0);
+ return`<div class="card"><div class="row"><b class="sp">14 hari terakhir</b><span class="num sub">${gb(tc+tw)}</span></div>
+ <div><span class="lg"><i style="background:var(--acc)"></i>Seluler ${gb(tc)}</span><span class="lg"><i style="background:var(--acc2)"></i>WiFi ${gb(tw)}</span></div>
+ <div class="bars" role="img" aria-label="Pemakaian harian 14 hari">${v.map(x=>`<div title="${fmtD(x.d)}: ${gb(x.c+x.w)}"><i class="c" style="height:${x.c/mx*100}%"></i><i class="w" style="height:${x.w/mx*100}%"></i></div>`).join('')}</div>
+ <div class="blab">${v.map((x,i)=>`<span>${i%2?'':parseD(x.d).getDate()}</span>`).join('')}</div></div>`};
+
+const rSum=()=>{const act=S.packages.filter(p=>calc(p).active);
+ const last=S.tests[0];
+ $('#v-ringkasan').innerHTML=
+ (S.settings.sample?`<div class="card hint" style="border-style:dashed">Berisi data contoh agar Anda bisa melihat cara kerjanya. <button class="sm" id="clrSample">Hapus contoh & mulai</button></div>`:'')+
+ (act.length?act.sort((a,b)=>a.type==='cell'?-1:1).map(p=>pkgCard(p,false)).join(''):`<div class="card empty">Belum ada paket aktif.<br><br><a class="btn" href="#paket" style="display:inline-flex;align-items:center;text-decoration:none">Tambah paket</a></div>`)+
+ chart()+
+ `<div class="card row"><div class="sp"><b>Uji kecepatan terakhir</b><div class="sub">${last?new Date(last.t).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})+' · '+(last.net==='cell'?'Seluler':'WiFi'):'Belum pernah diuji'}</div></div>
+ ${last?`<div class="num" style="text-align:right"><b>${last.down.toFixed(1)}</b> ↓ <b>${last.up.toFixed(1)}</b> ↑ Mbps<div class="sub">${Math.round(last.ping)} ms</div></div>`:'<a class="btn" href="#kecepatan" style="display:inline-flex;align-items:center;text-decoration:none">Uji sekarang</a>'}</div>`;
+ const b=$('#clrSample');if(b)b.onclick=()=>{S={packages:[],logs:[],tests:S.tests,devices:[],settings:{warn:S.settings.warn,sample:false}};save();rerender();toast('Data contoh dihapus')}};
+
+/* ---------- paket ---------- */
+const rPkg=()=>{const sorted=[...S.packages].sort((a,b)=>(calc(b).active-calc(a).active)||b.start.localeCompare(a.start));
+ $('#v-paket').innerHTML=`<div class="row" style="margin-top:8px"><span class="sub sp">${S.packages.length} paket tersimpan</span><button class="pri" id="addPkg">+ Paket baru</button></div>`+
+ (sorted.length?sorted.map(p=>pkgCard(p,true)).join(''):'<div class="card empty">Tambahkan paket seluler atau langganan WiFi Anda untuk mulai memantau kuota.</div>')+
+ `<h2>Riwayat catatan</h2><div class="card" style="padding:6px 12px">${logTable()}</div>`;
+ $('#addPkg').onclick=()=>pkgForm();
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>pkgForm(S.packages.find(p=>p.id===b.dataset.edit)));
+ document.querySelectorAll('[data-dellog]').forEach(b=>b.onclick=()=>{const i=S.logs.findIndex(l=>l.id===b.dataset.dellog);const [x]=S.logs.splice(i,1);save();rPkg();undo('Catatan dihapus',()=>{S.logs.push(x)})})};
+
+const logTable=()=>{const L=[...S.logs].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40);
+ if(!L.length)return'<div class="empty">Belum ada catatan pemakaian.</div>';
+ return`<table><thead><tr><th>Tanggal</th><th>Paket</th><th class="r">Pemakaian</th><th></th></tr></thead><tbody>${L.map(l=>{const p=S.packages.find(x=>x.id===l.pkgId);
+ return`<tr><td class="num">${fmtD(l.date)}</td><td>${esc(p?p.name:'(dihapus)')}</td><td class="r num">${gb(l.mb)}</td><td class="r"><button class="sm ghost" aria-label="Hapus" data-dellog="${esc(l.id)}">✕</button></td></tr>`}).join('')}</tbody></table>`};
+
+const undo=(m,fn)=>{const t=$('#toast');t.innerHTML=esc(m)+' <button class="sm" id="undoB" style="margin-left:8px;min-height:30px">Urungkan</button>';t.classList.add('on');
+ $('#undoB').onclick=()=>{fn();save();rerender();t.classList.remove('on')};clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),5000)};
+
+/* ---------- sheet ---------- */
+const openSheet=(html,bind)=>{$('#sheet').innerHTML=html;$('#sh').classList.add('open');bind&&bind();const f=$('#sheet input,#sheet select');f&&setTimeout(()=>f.focus({preventScroll:true}),300)};
+const closeSheet=()=>$('#sh').classList.remove('open');
+$('#shbg').onclick=closeSheet;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+const pkgForm=p=>{const n=!p;p=p||{id:uid(),name:'',type:'cell',provider:'',quotaGB:30,start:today(),days:30,price:0,speed:0,fupGB:0};
+ openSheet(`<form id="pf"><div class="row"><h2 class="sp" style="margin:0">${n?'Paket baru':'Ubah paket'}</h2><button type="button" class="ghost sm" id="cx">Tutup</button></div>
+ <label>Jenis koneksi</label><div class="seg" id="ptype"><button type="button" data-v="cell">Seluler</button><button type="button" data-v="wifi">WiFi rumah</button></div>
+ <label for="pn">Nama paket</label><input id="pn" required value="${esc(p.name)}" placeholder="mis. Paket Bulanan 50 GB">
+ <label for="pp">Operator / ISP</label><input id="pp" value="${esc(p.provider)}">
+ <div class="grid2"><div><label for="pq">Kuota (GB, 0 = tanpa batas)</label><input id="pq" type="number" inputmode="decimal" min="0" step="0.1" value="${p.quotaGB}"></div>
+ <div><label for="pfu">Batas FUP (GB, opsional)</label><input id="pfu" type="number" inputmode="decimal" min="0" value="${p.fupGB||0}"></div>
+ <div><label for="ps">Mulai aktif</label><input id="ps" type="date" value="${p.start}"></div>
+ <div><label for="pd">Masa aktif (hari)</label><input id="pd" type="number" inputmode="numeric" min="1" value="${p.days}"></div>
+ <div><label for="ppr">Harga (Rp)</label><input id="ppr" type="number" inputmode="numeric" min="0" value="${p.price}"></div>
+ <div><label for="psp">Kecepatan (Mbps)</label><input id="psp" type="number" inputmode="decimal" min="0" value="${p.speed||0}"></div></div>
+ <div class="row" style="margin-top:18px">${n?'':'<button type="button" class="ghost warn" id="pdel">Hapus</button><button type="button" class="ghost" id="pren">Perpanjang</button>'}<span class="sp"></span><button class="pri">Simpan</button></div></form>`,()=>{
+ let type=p.type;const seg=()=>document.querySelectorAll('#ptype button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===type));seg();
+ document.querySelectorAll('#ptype button').forEach(b=>b.onclick=()=>{type=b.dataset.v;seg()});
+ $('#cx').onclick=closeSheet;
+ $('#pf').onsubmit=e=>{e.preventDefault();Object.assign(p,{type,name:$('#pn').value.trim(),provider:$('#pp').value.trim(),quotaGB:+$('#pq').value||0,fupGB:+$('#pfu').value||0,start:$('#ps').value||today(),days:Math.max(1,+$('#pd').value||30),price:+$('#ppr').value||0,speed:+$('#psp').value||0});
+  if(n)S.packages.push(p);save();closeSheet();rerender();toast('Paket disimpan')};
+ if(!n){$('#pdel').onclick=()=>{const i=S.packages.indexOf(p);S.packages.splice(i,1);const L=S.logs.filter(l=>l.pkgId===p.id);S.logs=S.logs.filter(l=>l.pkgId!==p.id);save();closeSheet();rerender();undo('Paket dihapus',()=>{S.packages.splice(i,0,p);S.logs.push(...L)})};
+  $('#pren').onclick=()=>{const c=calc(p);const np={...p,id:uid(),start:c.end>today()?c.end:today()};S.packages.push(np);save();closeSheet();rerender();toast('Periode baru dibuat mulai '+fmtD(np.start))}}})};
+
+const logForm=()=>{const act=S.packages.filter(p=>calc(p).active);const all=act.length?act:S.packages;
+ if(!all.length){toast('Tambahkan paket terlebih dahulu');location.hash='paket';return}
+ openSheet(`<form id="lf"><div class="row"><h2 class="sp" style="margin:0">Catat pemakaian</h2><button type="button" class="ghost sm" id="cx">Tutup</button></div>
+ <label for="lp">Paket</label><select id="lp">${all.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+ <label>Cara mencatat</label><div class="seg" id="lm"><button type="button" data-v="rem">Sisa kuota sekarang</button><button type="button" data-v="add">Tambah pemakaian</button></div>
+ <div class="grid2"><div><label for="lv" id="lvl">Sisa kuota</label><input id="lv" type="number" inputmode="decimal" min="0" step="0.01" required></div>
+ <div><label for="lu">Satuan</label><select id="lu"><option value="1024">GB</option><option value="1">MB</option></select></div></div>
+ <label for="ld">Tanggal</label><input id="ld" type="date" value="${today()}">
+ <p class="hint" id="lh"></p>
+ <div class="row"><span class="sp"></span><button class="pri">Simpan</button></div></form>`,()=>{
+ let m='rem';const seg=()=>{document.querySelectorAll('#lm button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));const p=S.packages.find(x=>x.id===$('#lp').value);const c=calc(p);
+  if(m==='rem'&&!c.cap)m='add',seg();
+  $('#lvl').textContent=m==='rem'?'Sisa kuota':'Jumlah dipakai';
+  $('#lh').textContent=m==='rem'?`Lihat sisa kuota di aplikasi operator, SMS, atau dial *xxx#. Tercatat saat ini: ${gb(c.rem)} tersisa.`:
+   (p.type==='cell'?'Lihat di Pengaturan › Seluler › "Periode saat ini". Catat selisih sejak catatan terakhir.':'Lihat di aplikasi router/ISP Anda (menu statistik trafik).')};
+ seg();document.querySelectorAll('#lm button').forEach(b=>b.onclick=()=>{m=b.dataset.v;seg()});$('#lp').onchange=seg;$('#cx').onclick=closeSheet;
+ $('#lf').onsubmit=e=>{e.preventDefault();const p=S.packages.find(x=>x.id===$('#lp').value);const c=calc(p);const v=(+$('#lv').value||0)*(+$('#lu').value);
+  let mb=m==='rem'?(c.cap-v)-c.used:v;
+  if(m==='rem'&&mb<0){toast('Sisa lebih besar dari catatan — periksa angka');return}
+  if(mb===0){toast('Tidak ada perubahan');return}
+  const before=c.pct;S.logs.push({id:uid(),pkgId:p.id,date:$('#ld').value||today(),mb});save();closeSheet();rerender();
+  const a=calc(p);toast('Tercatat '+gb(mb));if(a.cap&&before<S.settings.warn&&a.pct>=S.settings.warn)notify(`${p.name}: kuota terpakai ${Math.round(a.pct)}%`,`Sisa ${gb(a.rem)} untuk ${a.left} hari.`)}})};
+$('#fab').onclick=logForm;
+
+const notify=async(t,b)=>{toast(t);try{if('Notification'in window&&Notification.permission==='granted'){const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();r?r.showNotification(t,{body:b,icon:'icons/icon-192.png'}):new Notification(t,{body:b})}}catch(e){}};
+
+/* ---------- kecepatan ---------- */
+const CF='https://speed.cloudflare.com';
+let testing=false;
+const gauge=(v,label,max=200)=>{const a=Math.min(1,v/max);const ang=Math.PI*(1-a);const x=100+80*Math.cos(ang),y=100-80*Math.sin(ang);
+ const ticks=[0,25,50,100,150,200].map(t=>{const g=Math.PI*(1-t/max);return`<text x="${100+96*Math.cos(g)}" y="${104-96*Math.sin(g)}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".55">${t}</text>`}).join('');
+ return`<div class="gauge"><svg viewBox="-12 -8 224 118"><path d="M20 100a80 80 0 0 1 160 0" fill="none" stroke="var(--track)" stroke-width="12" stroke-linecap="round"/>
+ ${a>0.005?`<path d="M20 100a80 80 0 0 1 160 0" fill="none" stroke="var(--acc)" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="${a*100} 200"/>`:''}${ticks}
+ <line x1="100" y1="100" x2="${x}" y2="${y}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="var(--ink)"/></svg>
+ <div class="rd"><div class="big num" id="gv">${v.toFixed(1)}</div><div class="sub" id="gl">${label}</div></div></div>`};
+
+const rSpeed=()=>{const nc=navigator.connection;
+ $('#v-kecepatan').innerHTML=`<div class="card"><div class="seg" id="netsel" style="margin-bottom:16px"><button type="button" data-v="wifi">WiFi</button><button type="button" data-v="cell">Seluler</button></div>
+ <div id="gw">${gauge(0,'Mbps')}</div>
+ <div class="grid2" style="margin-top:16px"><div class="stat"><b class="num" id="rp">—</b><span>Ping (ms)</span></div><div class="stat"><b class="num" id="rj">—</b><span>Jitter (ms)</span></div>
+ <div class="stat"><b class="num" id="rd">—</b><span>Unduh (Mbps)</span></div><div class="stat"><b class="num" id="ru">—</b><span>Unggah (Mbps)</span></div></div>
+ <button class="pri" id="go" style="width:100%;margin-top:14px">${testing?'Menguji…':'Mulai uji kecepatan'}</button>
+ <p class="hint" style="margin-bottom:0">Uji memakai server Cloudflare dan menghabiskan sekitar 15–40 MB. Di jaringan seluler, ini mengurangi kuota Anda.${nc&&nc.effectiveType?' Perkiraan browser: '+esc(nc.effectiveType)+(nc.downlink?', ~'+nc.downlink+' Mbps':''):''}</p></div>
+ <h2>Riwayat uji</h2><div class="card" style="padding:6px 12px">${S.tests.length?`<table><thead><tr><th>Waktu</th><th>Jaringan</th><th class="r">↓</th><th class="r">↑</th><th class="r">Ping</th></tr></thead><tbody>${S.tests.slice(0,30).map(t=>`<tr><td class="num">${new Date(t.t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${t.net==='cell'?'Seluler':'WiFi'}</td><td class="r num">${t.down.toFixed(1)}</td><td class="r num">${t.up.toFixed(1)}</td><td class="r num">${Math.round(t.ping)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Belum ada hasil.</div>'}</div>`;
+ let net=S.settings.net||'wifi';const seg=()=>document.querySelectorAll('#netsel button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===net));seg();
+ document.querySelectorAll('#netsel button').forEach(b=>b.onclick=()=>{net=b.dataset.v;S.settings.net=net;save();seg()});
+ $('#go').onclick=()=>runTest(net)};
+
+const setG=(v,l)=>{$('#gw').innerHTML=gauge(v,l)};
+const runTest=async net=>{if(testing)return;testing=true;const go=$('#go');go.textContent='Menguji…';go.disabled=true;
+ try{
+  setG(0,'Mengukur ping…');const pings=[];
+  for(let i=0;i<8;i++){const t0=performance.now();const r=await fetch(CF+'/__down?bytes=0&r='+Math.random(),{cache:'no-store'});await r.arrayBuffer();pings.push(performance.now()-t0)}
+  pings.sort((a,b)=>a-b);const ping=pings[Math.floor(pings.length/2)];let jit=0;for(let i=1;i<pings.length;i++)jit+=Math.abs(pings[i]-pings[i-1]);jit/=pings.length-1;
+  $('#rp').textContent=Math.round(ping);$('#rj').textContent=Math.round(jit);
+  // unduh
+  let bytes=0;const t0=performance.now();const ctrl=new AbortController();const lim=setTimeout(()=>ctrl.abort(),9000);
+  try{for(const sz of [1e6,5e6,25e6,25e6]){const r=await fetch(CF+'/__down?bytes='+sz+'&r='+Math.random(),{cache:'no-store',signal:ctrl.signal});const rd=r.body.getReader();
+   for(;;){const{done,value}=await rd.read();if(done)break;bytes+=value.length;const s=(performance.now()-t0)/1000;setG(bytes*8/s/1e6,'Mbps unduh')}}}catch(e){if(e.name!=='AbortError')throw e}
+  clearTimeout(lim);const down=bytes*8/((performance.now()-t0)/1000)/1e6;$('#rd').textContent=down.toFixed(1);
+  // unggah
+  let up=0,ub=0;const u0=performance.now();
+  for(const sz of [5e5,2e6,5e6]){if(performance.now()-u0>8000)break;const body=new Uint8Array(sz);await fetch(CF+'/__up',{method:'POST',body,cache:'no-store'});ub+=sz;up=ub*8/((performance.now()-u0)/1000)/1e6;setG(up,'Mbps unggah')}
+  $('#ru').textContent=up.toFixed(1);setG(down,'Mbps unduh');
+  S.tests.unshift({t:Date.now(),net,ping,jit,down,up});S.tests=S.tests.slice(0,100);save();
+  testing=false;rSpeed();setG(down,'Mbps unduh');$('#rp').textContent=Math.round(ping);$('#rj').textContent=Math.round(jit);$('#rd').textContent=down.toFixed(1);$('#ru').textContent=up.toFixed(1);
+  toast('Uji selesai');
+ }catch(e){testing=false;go.disabled=false;go.textContent='Coba lagi';setG(0,'Gagal terhubung ke server uji');toast('Uji gagal — periksa koneksi')}};
+
+/* ---------- bandwidth ---------- */
+const PR={tinggi:'var(--acc)',sedang:'var(--acc2)',rendah:'var(--mute)'};
+const PRESET=[['Streaming 4K',25],['Streaming HD',5],['Video call HD',4],['Game online',3],['Musik',0.5],['Browsing / media sosial',2],['CCTV / kamera',2]];
+const rBw=()=>{const wifi=S.packages.filter(p=>p.type==='wifi'&&calc(p).active);const plan=S.settings.plan||(wifi[0]&&wifi[0].speed)||50;
+ const sum=S.devices.reduce((a,d)=>a+d.mbps,0);const meas=S.tests.find(t=>t.net==='wifi');const cap=plan;const over=sum>cap;
+ $('#v-bandwidth').innerHTML=`<div class="card"><div class="row" style="align-items:baseline"><div class="big num">${sum.toFixed(sum%1?1:0)}<span style="font-size:22px"> / ${cap} Mbps</span></div></div>
+ <p class="sub" style="margin:4px 0 10px">Total jatah bandwidth perangkat dibanding kecepatan paket WiFi.</p>
+ <div class="alloc">${S.devices.map(d=>`<i style="width:${d.mbps/Math.max(sum,cap)*100}%;background:${PR[d.prio]};border-right:2px solid var(--card)"></i>`).join('')}</div>
+ <p style="font-size:14px;margin:10px 0 0" class="${over?'warn':'ok'}">${over?`Kelebihan ${(sum-cap).toFixed(1)} Mbps — perangkat prioritas rendah akan melambat saat semua aktif bersamaan.`:`Masih ada ruang ${(cap-sum).toFixed(1)} Mbps.`}</p>
+ ${meas?`<p class="hint" style="margin:6px 0 0">Kecepatan nyata terakhir: ${meas.down.toFixed(1)} Mbps (${Math.round(meas.down/cap*100)}% dari paket).</p>`:''}
+ <label for="plan">Kecepatan paket WiFi (Mbps)</label><input id="plan" type="number" inputmode="decimal" min="1" value="${cap}"></div>
+ <h2>Perangkat</h2><div class="card" style="padding:6px 12px">${S.devices.length?`<table><thead><tr><th>Perangkat</th><th>Prioritas</th><th class="r">Mbps</th><th></th></tr></thead><tbody>${S.devices.map(d=>`<tr><td>${esc(d.name)}</td><td><span class="lg"><i style="background:${PR[d.prio]}"></i>${d.prio}</span></td><td class="r num">${d.mbps}</td><td class="r"><button class="sm ghost" data-dev="${esc(d.id)}">Ubah</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Belum ada perangkat.</div>'}
+ <div class="row" style="padding:10px 0"><span class="sp"></span><button class="pri sm" id="addDev">+ Perangkat</button></div></div>
+ <h2>Kebutuhan umum</h2><div class="card" style="padding:6px 12px"><table><tbody>${PRESET.map(([n,v])=>`<tr><td>${n}</td><td class="r num">${v} Mbps</td></tr>`).join('')}</tbody></table></div>
+ <h2>Menerapkan batas di router</h2><div class="card hint" style="font-size:15px;line-height:1.6">iOS tidak mengizinkan aplikasi web membatasi bandwidth secara langsung. Gunakan rencana di atas lalu terapkan di router:
+ <ol style="padding-left:20px;margin:8px 0 0"><li>Buka halaman admin router (biasanya 192.168.1.1 atau 192.168.0.1, tertera di stiker router).</li><li>Cari menu <b>QoS</b>, <b>Bandwidth Control</b> atau <b>Traffic Control</b>.</li><li>Tetapkan batas unduh/unggah per perangkat (alamat MAC) sesuai angka Mbps di atas.</li><li>Prioritaskan perangkat “tinggi” agar video call dan kerja tetap lancar.</li></ol>
+ <p style="margin-bottom:0">Di iPhone: <b>Pengaturan › Seluler › Opsi Data Seluler › Mode Data Rendah</b> dan <b>Pengaturan › Wi-Fi › (i) › Mode Data Rendah</b> mengurangi pemakaian latar belakang.</p></div>`;
+ $('#plan').onchange=e=>{S.settings.plan=+e.target.value||50;save();rBw()};
+ $('#addDev').onclick=()=>devForm();document.querySelectorAll('[data-dev]').forEach(b=>b.onclick=()=>devForm(S.devices.find(d=>d.id===b.dataset.dev)))};
+
+const devForm=d=>{const n=!d;d=d||{id:uid(),name:'',mbps:5,prio:'sedang'};
+ openSheet(`<form id="df"><div class="row"><h2 class="sp" style="margin:0">${n?'Perangkat baru':'Ubah perangkat'}</h2><button type="button" class="ghost sm" id="cx">Tutup</button></div>
+ <label for="dn">Nama perangkat</label><input id="dn" required value="${esc(d.name)}">
+ <label for="dm">Jatah bandwidth (Mbps)</label><input id="dm" type="number" inputmode="decimal" min="0.1" step="0.1" value="${d.mbps}">
+ <label>Prioritas</label><div class="seg" id="dp">${['tinggi','sedang','rendah'].map(p=>`<button type="button" data-v="${p}">${p}</button>`).join('')}</div>
+ <div class="row" style="margin-top:18px">${n?'':'<button type="button" class="ghost warn" id="ddel">Hapus</button>'}<span class="sp"></span><button class="pri">Simpan</button></div></form>`,()=>{
+ let pr=d.prio;const seg=()=>document.querySelectorAll('#dp button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===pr));seg();
+ document.querySelectorAll('#dp button').forEach(b=>b.onclick=()=>{pr=b.dataset.v;seg()});$('#cx').onclick=closeSheet;
+ $('#df').onsubmit=e=>{e.preventDefault();Object.assign(d,{name:$('#dn').value.trim(),mbps:+$('#dm').value||1,prio:pr});if(n)S.devices.push(d);save();closeSheet();rBw()};
+ if(!n)$('#ddel').onclick=()=>{const i=S.devices.indexOf(d);S.devices.splice(i,1);save();closeSheet();rBw();undo('Perangkat dihapus',()=>S.devices.splice(i,0,d))}})};
+
+/* ---------- setelan ---------- */
+const rSet=()=>{const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ $('#v-setelan').innerHTML=`${standalone?'':`<div class="card"><b>Pasang di iPhone</b><ol class="hint" style="padding-left:20px;margin:8px 0 0;line-height:1.7"><li>Buka halaman ini di <b>Safari</b>.</li><li>Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas).</li><li>Pilih <b>Tambahkan ke Layar Utama</b>, lalu <b>Tambah</b>.</li></ol><p class="hint" style="margin-bottom:0">Setelah terpasang, aplikasi bisa dibuka tanpa internet dan dapat mengirim notifikasi (iOS 16.4+).</p></div>`}
+ <div class="card"><label for="wp" style="margin-top:0">Peringatkan saat kuota terpakai</label><div class="row"><input id="wp" type="range" min="50" max="95" step="5" value="${S.settings.warn}" style="flex:1;min-height:30px;padding:0"><b class="num" id="wpv">${S.settings.warn}%</b></div>
+ <button id="nt" style="width:100%;margin-top:12px">${'Notification'in window?(Notification.permission==='granted'?'Notifikasi aktif':'Aktifkan notifikasi'):'Notifikasi tersedia setelah dipasang ke Layar Utama'}</button></div>
+ <div class="card"><b>Cadangan data</b><p class="hint">Data tersimpan hanya di perangkat ini. Salin cadangan untuk dipindahkan ke perangkat lain.</p>
+ <div class="row"><button id="cp">Salin cadangan</button><button id="im">Pulihkan</button></div>
+ <textarea id="ta" hidden style="width:100%;height:120px;margin-top:10px;font:13px monospace;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px" placeholder="Tempel teks cadangan di sini"></textarea>
+ <button id="imgo" class="pri" hidden style="margin-top:8px">Pulihkan dari teks</button></div>
+ <div class="card"><b>Tentang pemantauan otomatis</b><p class="hint" style="margin-bottom:0">Apple tidak memberi aplikasi web akses ke penghitung data iPhone, jadi pemakaian dicatat dari angka di Pengaturan › Seluler, aplikasi operator, atau statistik router. Cukup catat sisa kuota sekali sehari — NetKuota menghitung rata-rata, jatah harian, dan perkiraan habis.</p></div>
+ <button class="ghost warn" id="rs" style="width:100%">Hapus semua data</button>`;
+ $('#wp').oninput=e=>{S.settings.warn=+e.target.value;$('#wpv').textContent=S.settings.warn+'%';save()};
+ $('#nt').onclick=async()=>{try{if(!('Notification'in window))return;const r=await Notification.requestPermission();toast(r==='granted'?'Notifikasi diaktifkan':'Izin notifikasi ditolak');rSet()}catch(e){toast('Notifikasi tidak tersedia di sini')}};
+ $('#cp').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Cadangan disalin')}catch(e){const a=$('#ta');a.hidden=false;a.value=t;a.select();toast('Salin teks di bawah')}};
+ $('#im').onclick=()=>{$('#ta').hidden=false;$('#ta').value='';$('#imgo').hidden=false};
+ $('#imgo').onclick=()=>{try{const d=JSON.parse($('#ta').value);if(!d.packages)throw 0;S=d;S.settings=S.settings||{warn:80};save();toast('Data dipulihkan');rSet()}catch(e){toast('Teks cadangan tidak valid')}};
+ $('#rs').onclick=()=>{const old=S;S={packages:[],logs:[],tests:[],devices:[],settings:{warn:80,sample:false}};save();rSet();undo('Semua data dihapus',()=>{S=old})}};
+
+/* ---------- status jaringan ---------- */
+const netStat=()=>{const p=$('#netpill');p.textContent=navigator.onLine?'● Online':'○ Offline';p.style.color=navigator.onLine?'var(--ok)':'var(--warn)'};
+addEventListener('online',netStat);addEventListener('offline',netStat);netStat();
+$('#hdate').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'});
+
+route();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
